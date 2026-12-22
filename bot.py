@@ -6,7 +6,6 @@ import inspect
 from polyester import (
     AsyncPolyester,
     POLYESTER_TESTNET_ENVIRONMENT,
-    CreateOrderRequest,
 )
 
 
@@ -59,17 +58,43 @@ async def main():
         # CREATE ORDER REQUEST DETAILS
         print("\n========== CREATE ORDER REQUEST ==========")
 
-        print("Request signature:")
-        print(inspect.signature(CreateOrderRequest))
+        create_method = client.orders.create
 
-        print("\nRequest fields:")
-        print(
-            getattr(
-                CreateOrderRequest,
-                "model_fields",
-                "Not available"
-            )
+        method_globals = getattr(
+            create_method, "__globals__", {}
         )
+
+        if not method_globals:
+            method_globals = getattr(
+                getattr(create_method, "__func__", None),
+                "__globals__",
+                {}
+            )
+
+        found = False
+
+        for name, obj in method_globals.items():
+            if "CreateOrderRequest" in name:
+                print("FOUND:", name)
+
+                try:
+                    print("SIGNATURE:", inspect.signature(obj))
+                except Exception as error:
+                    print("Signature unavailable:", error)
+
+                print(
+                    "FIELDS:",
+                    getattr(obj, "model_fields", "Not available")
+                )
+
+                found = True
+
+        if not found:
+            print("Request class not found in method globals.")
+            print(
+                "CREATE MODULE:",
+                getattr(create_method, "__module__", "Unknown")
+            )
 
         # MARKET DISCOVERY
         spot_config = await client.market_data.get_spot_config()
