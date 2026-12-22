@@ -1,22 +1,40 @@
-
 import os
-import sys
+import asyncio
 
-def main():
-    print("Polyester Testnet Bot")
-    print("--------------------")
+from polyester import (
+    AsyncPolyester,
+    POLYESTER_TESTNET_ENVIRONMENT,
+)
 
-    key_id = os.getenv("POLYESTER_API_KEY_ID")
-    private_key = os.getenv("POLYESTER_API_PRIVATE_KEY")
 
-    if not key_id or not private_key:
-        print("API credentials not configured yet.")
-        sys.exit(1)
+async def main():
+    print("Connecting to Polyester Testnet...")
 
-    print("API credentials detected.")
-    print("Ready for API connection testing.")
-    print("No orders will be placed.")
+    client = AsyncPolyester(
+        environment=POLYESTER_TESTNET_ENVIRONMENT,
+        api_key_id=os.environ["POLYESTER_API_KEY_ID"],
+        api_private_key=os.environ["POLYESTER_API_PRIVATE_KEY"],
+        default_account_id=os.environ["POLYESTER_ACCOUNT_ID"],
+    )
+
+    async with client:
+        await client.wait_for_catalogs()
+
+        print("SDK initialized.")
+        print("Checking account authentication...")
+
+        result = await client.balances.list()
+
+        print("AUTHENTICATION SUCCESSFUL")
+        print("Balance records:", len(result.balances))
+        print("Balance read completed.")
+        print("No orders placed.")
+
 
 if __name__ == "__main__":
-    main()
-  
+    try:
+        asyncio.run(main())
+    except Exception as error:
+        print("TEST FAILED:", type(error).__name__)
+        print("Check API credentials, permissions and SDK.")
+        raise
