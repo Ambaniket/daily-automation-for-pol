@@ -6,6 +6,7 @@ from polyester import (
     AsyncPolyester,
     POLYESTER_TESTNET_ENVIRONMENT,
 )
+from polyester.models import OrderId
 
 
 async def main():
@@ -21,70 +22,134 @@ async def main():
     async with client:
         await client.wait_for_catalogs()
 
+        symbol = "USDC-USDT"
+        sell_qty = "9.975545"
+        client_order_id = "usdc-sell-close-ord_4BuXaemAGcR"
+
         print("SDK initialized.")
-        print("Checking latest account balances...")
+        print("Pair:", symbol)
+        print("SELL quantity:", sell_qty, "USDC")
 
-        # MARKET CONFIGURATION
-        spot_config = await client.market_data.get_spot_config()
-        config = spot_config.raw
+        # CHECK EXISTING OPEN ORDERS
+        print("\n========== OPEN ORDER CHECK ==========")
 
-        assets = config.get("assets", [])
+        open_orders = await client.orders.list_open(
+            symbols=[symbol],
+            limit=100,
+        )
 
-        assets_by_id = {}
+        if open_orders.orders:
+            print("Existing open orders found. Aborting.")
+            for order in open_orders.orders:
+                print(order.order_id, order.status)
+            return
 
-        for asset in assets:
-            ledger_id = asset.get("ledgerId")
+        print("No existing open orders.")
 
-            if ledger_id is not None:
-                assets_by_id[int(ledger_id)] = asset
+        # CHECK CURRENT BALANCE
+        print("\n========== BALANCE CHECK ==========")
 
-        # FETCH LATEST BALANCES
-        result = await client.balances.list()
+        balances = await client.balances.list()
+        config = (await client.market_data.get_spot_config()).raw
 
-        print("\n========== BALANCE VERIFICATION ==========")
-        print("Authentication: SUCCESS")
-        print("Balance records:", len(result.balances))
+        assets_by_id = {
+            int(asset["ledgerId"]): asset
+            for asset in config.get("assets", [])
+            if asset.get("ledgerId") is not None
+        }
 
-        usdc_balance = None
-        usdt_balance = None
+        usdc_available = None
 
-        for balance in result.balances:
+        for balance in balances.balances:
             asset = assets_by_id.get(int(balance.asset_id), {})
-            symbol = asset.get("asset", "Unknown")
 
-            if symbol not in ("USDC", "USDT"):
-                continue
+            if asset.get("asset") == "USDC":
+                usdc_available = int(balance.available) / 10**18
+                break
 
-            # Raw ledger balance uses 18 decimal places.
-            trading = int(balance.trading) / 10**18
-            available = int(balance.available) / 10**18
-            reserved = int(balance.reserved) / 10**18
+        print("Available USDC:", usdc_available)
 
-            print(f"\nAsset: {symbol}")
-            print(f"Trading balance: {trading:.8f}")
-            print(f"Available balance: {available:.8f}")
-            print(f"Reserved balance: {reserved:.8f}")
+        if usdc_available is None or usdc_available < float(sell_qty):
+            print("Insufficient USDC. No order submitted.")
+            return
 
-            if symbol == "USDC":
-                usdc_balance = available
+        # SELL PREVIEW
+        print("\n========== SELL PREVIEW ==========")
 
-            elif symbol == "USDT":
-                usdt_balance = available
+        preview = await client.orders.preview(
+            symbol=symbol,
+            side="sell",
+            order_type="market",
+            tif="ioc",
+            qty=sell_qty,
+        )
 
-        print("\n========== BUY TEST BALANCE SUMMARY ==========")
+        print("SELL PREVIEW:", repr(preview))
 
-        if usdc_balance is not None:
-            print(f"Available USDC: {usdc_balance:.8f}")
-        else:
-            print("USDC balance record not found.")
+        if not preview.admissible:
+            print("SELL NOT ADMISSIBLE. No order submitted.")
+            print("REJECTION:", repr(preview.rejection))
+            return
 
-        if usdt_balance is not None:
-            print(f"Available USDT: {usdt_balance:.8f}")
-        else:
-            print("USDT balance record not found.")
+        print("SELL PREVIEW PASSED.")
 
-        print("\nBalance verification completed.")
-        print("No orders submitted.")
+        # SUBMIT SELL ORDER
+        print("\n========== SUBMITTING SELL ORDER ==========")
+
+        result = await client.orders.create(
+            symbol=symbol,
+            side="sell",
+            order_type="market",
+            tif="ioc",
+            qty=sell_qty,
+            client_order_id=client_order_id,
+        )
+
+        print("CREATE STATUS:", result.status)
+        print("ORDER ID:", result.order_id)
+        print("CLIENT ORDER ID:", client_order_id)
+
+        if not result.order_id:
+            print("No order ID returned. Reconcile before retrying.")
+            return
+
+        # VERIFY EXECUTION
+        print("\n========== VERIFYING SELL EXECUTION ==========")
+
+        try:
+            details = await client.orders.wait_for_order_trades_complete(
+                key=OrderId(result.order_id),
+                timeout=20.0,
+            )
+
+            order = details.order
+
+            if order is not None:
+                print("FINAL ORDER STATUS:", order.status)
+                print("CUMULATIVE BASE QUANTITY:", order.cum_qty)
+                print("RECORDED TRADES:", len(details.trades))
+
+                if order.cum_qty is not None:
+                    print(
+                        "EXECUTION QUANTITY:",
+                        order.cum_qty.as_decimal()
+                    )
+
+                if str(order.status).lower() == "filled":
+                    print("SELL ORDER FULLY FILLED.")
+                elif str(order.status).lower() == "canceled":
+                    print("SELL ORDER CANCELED. Check partial fills.")
+                elif str(order.status).lower() == "rejected":
+                    print("SELL ORDER REJECTED.")
+                else:
+                    print("Check order status before proceeding.")
+
+        except Exception as error:
+            print("EXECUTION VERIFICATION ERROR:")
+            print(type(error).__name__, str(error))
+            print("Do not resubmit blindly. Reconcile this order first.")
+
+        print("\n========== SELL TEST COMPLETE ==========")
 
 
 if __name__ == "__main__":
