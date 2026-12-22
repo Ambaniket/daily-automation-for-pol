@@ -1,6 +1,6 @@
-
 import os
 import asyncio
+import inspect
 
 from polyester import (
     AsyncPolyester,
@@ -24,7 +24,7 @@ async def main():
         print("SDK initialized.")
         print("Checking account authentication...")
 
-        # ORDER API DIAGNOSTIC
+        # ORDER API METHODS
         print("\n========== ORDER API METHODS ==========")
 
         order_methods = [
@@ -34,9 +34,26 @@ async def main():
 
         print("AVAILABLE ORDER METHODS:", order_methods)
 
-        for name in ("create", "list_open", "get", "cancel", "preview"):
+        # EXACT METHOD SIGNATURES
+        print("\n========== ORDER METHOD SIGNATURES ==========")
+
+        for name in (
+            "create",
+            "preview",
+            "preview_order",
+            "list_open",
+            "get",
+            "cancel",
+        ):
             method = getattr(client.orders, name, None)
-            print(f"{name}:", "AVAILABLE" if callable(method) else "NOT AVAILABLE")
+
+            if callable(method):
+                try:
+                    print(name, inspect.signature(method))
+                except Exception as error:
+                    print(name, "Signature unavailable:", error)
+            else:
+                print(name, "NOT AVAILABLE")
 
         # MARKET DISCOVERY
         spot_config = await client.market_data.get_spot_config()
