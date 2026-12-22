@@ -6,7 +6,6 @@ from polyester import (
     AsyncPolyester,
     POLYESTER_TESTNET_ENVIRONMENT,
 )
-from polyester.models import OrderId
 
 
 async def main():
@@ -22,108 +21,70 @@ async def main():
     async with client:
         await client.wait_for_catalogs()
 
-        symbol = "USDC-USDT"
-        budget = "10"
-
-        run_id = os.environ.get("GITHUB_RUN_ID", "manual")
-        attempt = os.environ.get("GITHUB_RUN_ATTEMPT", "1")
-        client_order_id = f"usdc-buy-{run_id}-{attempt}"
-
         print("SDK initialized.")
-        print("Pair:", symbol)
-        print("Maximum BUY budget:", budget, "USDT")
+        print("Checking latest account balances...")
 
-        # CHECK EXISTING OPEN ORDERS
-        print("\n========== OPEN ORDER CHECK ==========")
+        # MARKET CONFIGURATION
+        spot_config = await client.market_data.get_spot_config()
+        config = spot_config.raw
 
-        open_orders = await client.orders.list_open(
-            symbols=[symbol],
-            limit=100,
-        )
+        assets = config.get("assets", [])
 
-        if open_orders.orders:
-            print("Existing open orders found.")
-            print("Aborting to avoid duplicate trading.")
-            for order in open_orders.orders:
-                print(order.order_id, order.status)
-            return
+        assets_by_id = {}
 
-        print("No existing open orders.")
+        for asset in assets:
+            ledger_id = asset.get("ledgerId")
 
-        # BUY PREVIEW
-        print("\n========== BUY PREVIEW ==========")
+            if ledger_id is not None:
+                assets_by_id[int(ledger_id)] = asset
 
-        preview = await client.orders.preview(
-            symbol=symbol,
-            side="buy",
-            order_type="market",
-            tif="ioc",
-            max_quote_debit=budget,
-        )
+        # FETCH LATEST BALANCES
+        result = await client.balances.list()
 
-        print("PREVIEW:", repr(preview))
+        print("\n========== BALANCE VERIFICATION ==========")
+        print("Authentication: SUCCESS")
+        print("Balance records:", len(result.balances))
 
-        if not preview.admissible:
-            print("BUY NOT ADMISSIBLE. No order submitted.")
-            print("REJECTION:", repr(preview.rejection))
-            return
+        usdc_balance = None
+        usdt_balance = None
 
-        print("BUY PREVIEW PASSED.")
+        for balance in result.balances:
+            asset = assets_by_id.get(int(balance.asset_id), {})
+            symbol = asset.get("asset", "Unknown")
 
-        # SUBMIT ONE BUY ORDER
-        print("\n========== SUBMITTING BUY ORDER ==========")
+            if symbol not in ("USDC", "USDT"):
+                continue
 
-        result = await client.orders.create(
-            symbol=symbol,
-            side="buy",
-            order_type="market",
-            tif="ioc",
-            max_quote_debit=budget,
-            client_order_id=client_order_id,
-        )
+            # Raw ledger balance uses 18 decimal places.
+            trading = int(balance.trading) / 10**18
+            available = int(balance.available) / 10**18
+            reserved = int(balance.reserved) / 10**18
 
-        print("CREATE STATUS:", result.status)
-        print("ORDER ID:", result.order_id)
-        print("CLIENT ORDER ID:", client_order_id)
+            print(f"\nAsset: {symbol}")
+            print(f"Trading balance: {trading:.8f}")
+            print(f"Available balance: {available:.8f}")
+            print(f"Reserved balance: {reserved:.8f}")
 
-        if not result.order_id:
-            print("No order ID returned. Do not submit another order blindly.")
-            return
+            if symbol == "USDC":
+                usdc_balance = available
 
-        # VERIFY ACTUAL ORDER AND FILLS
-        print("\n========== VERIFYING EXECUTION ==========")
+            elif symbol == "USDT":
+                usdt_balance = available
 
-        try:
-            details = await client.orders.wait_for_order_trades_complete(
-                key=OrderId(result.order_id),
-                timeout=20.0,
-            )
+        print("\n========== BUY TEST BALANCE SUMMARY ==========")
 
-            order = details.order
+        if usdc_balance is not None:
+            print(f"Available USDC: {usdc_balance:.8f}")
+        else:
+            print("USDC balance record not found.")
 
-            if order is not None:
-                print("FINAL ORDER STATUS:", order.status)
-                print("CUMULATIVE BASE QUANTITY:", order.cum_qty)
-                print("RECORDED TRADES:", len(details.trades))
+        if usdt_balance is not None:
+            print(f"Available USDT: {usdt_balance:.8f}")
+        else:
+            print("USDT balance record not found.")
 
-                if order.cum_qty is not None:
-                    print("EXECUTION QUANTITY:", order.cum_qty.as_decimal())
-
-                if str(order.status).lower() == "filled":
-                    print("BUY ORDER FULLY FILLED.")
-                elif str(order.status).lower() == "canceled":
-                    print("BUY ORDER ENDED. Check partial fills.")
-                elif str(order.status).lower() == "rejected":
-                    print("BUY ORDER REJECTED.")
-                else:
-                    print("Check order status before proceeding.")
-
-        except Exception as error:
-            print("EXECUTION VERIFICATION ERROR:")
-            print(type(error).__name__, str(error))
-            print("Do not resubmit blindly. Reconcile this order first.")
-
-        print("\n========== BUY TEST COMPLETE ==========")
+        print("\nBalance verification completed.")
+        print("No orders submitted.")
 
 
 if __name__ == "__main__":
