@@ -1,3 +1,4 @@
+
 import os
 import asyncio
 import inspect
@@ -5,6 +6,7 @@ import inspect
 from polyester import (
     AsyncPolyester,
     POLYESTER_TESTNET_ENVIRONMENT,
+    CreateOrderRequest,
 )
 
 
@@ -40,7 +42,6 @@ async def main():
         for name in (
             "create",
             "preview",
-            "preview_order",
             "list_open",
             "get",
             "cancel",
@@ -54,6 +55,21 @@ async def main():
                     print(name, "Signature unavailable:", error)
             else:
                 print(name, "NOT AVAILABLE")
+
+        # CREATE ORDER REQUEST DETAILS
+        print("\n========== CREATE ORDER REQUEST ==========")
+
+        print("Request signature:")
+        print(inspect.signature(CreateOrderRequest))
+
+        print("\nRequest fields:")
+        print(
+            getattr(
+                CreateOrderRequest,
+                "model_fields",
+                "Not available"
+            )
+        )
 
         # MARKET DISCOVERY
         spot_config = await client.market_data.get_spot_config()
