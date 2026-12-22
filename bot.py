@@ -1,7 +1,7 @@
+
 print("\n========== ASSET BALANCES ==========")
 
 assets = config.get("assets", [])
-
 print("ASSET METADATA RECORDS:", len(assets))
 
 assets_by_id = {
