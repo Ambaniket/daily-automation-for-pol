@@ -154,7 +154,7 @@ async def main():
                 symbol="USDC-USDT",
                 side="buy",
                 order_type="market",
-                max_quote_debit="5",
+                max_quote_debit="10",
             )
 
             print("BUY PREVIEW RESULT:", repr(buy_preview))
@@ -170,7 +170,7 @@ async def main():
                 symbol="USDC-USDT",
                 side="sell",
                 order_type="market",
-                quote_proceeds="5",
+                quote_proceeds="10",
             )
 
             print("SELL PREVIEW RESULT:", repr(sell_preview))
