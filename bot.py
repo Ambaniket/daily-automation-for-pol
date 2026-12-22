@@ -24,6 +24,20 @@ async def main():
         print("SDK initialized.")
         print("Checking account authentication...")
 
+        # ORDER API DIAGNOSTIC
+        print("\n========== ORDER API METHODS ==========")
+
+        order_methods = [
+            name for name in dir(client.orders)
+            if not name.startswith("_")
+        ]
+
+        print("AVAILABLE ORDER METHODS:", order_methods)
+
+        for name in ("create", "list_open", "get", "cancel", "preview"):
+            method = getattr(client.orders, name, None)
+            print(f"{name}:", "AVAILABLE" if callable(method) else "NOT AVAILABLE")
+
         # MARKET DISCOVERY
         spot_config = await client.market_data.get_spot_config()
         config = spot_config.raw
