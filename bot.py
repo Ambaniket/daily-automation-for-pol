@@ -24,19 +24,20 @@ async def main():
         print("SDK initialized.")
         print("Checking account authentication...")
 
+        # MARKET DISCOVERY
         spot_config = await client.market_data.get_spot_config()
         config = spot_config.raw
+
         pairs = config.get("pairs", [])
+        enabled_pairs = [
+            pair for pair in pairs
+            if pair.get("status") == "PAIR_STATUS_ENABLED"
+        ]
 
         print("\n========== MARKET DISCOVERY ==========")
         print("TOTAL MARKETS:", len(pairs))
 
-        enabled_pairs = []
-
         for pair in pairs:
-            if pair.get("status") == "PAIR_STATUS_ENABLED":
-                enabled_pairs.append(pair)
-
             print(
                 pair.get("symbol", pair.get("pair", "Unknown")),
                 "| Status:", pair.get("status"),
@@ -46,8 +47,9 @@ async def main():
                 "| Tick:", pair.get("tickSize"),
             )
 
-        print("\nENABLED MARKETS:", len(enabled_pairs))
+        print("ENABLED MARKETS:", len(enabled_pairs))
 
+        # BALANCE CHECK
         print("\n========== BALANCE CHECK ==========")
 
         result = await client.balances.list()
@@ -55,10 +57,30 @@ async def main():
         print("AUTHENTICATION SUCCESSFUL")
         print("Balance records:", len(result.balances))
 
+        # ASSET MAPPING
         print("\n========== ASSET BALANCES ==========")
 
+        assets = config.get("assets", [])
+        print("ASSET METADATA RECORDS:", len(assets))
+
+        assets_by_id = {}
+
+        for asset in assets:
+            ledger_id = asset.get("ledgerId")
+            if ledger_id is not None:
+                assets_by_id[int(ledger_id)] = asset
+
         for balance in result.balances:
-            print(balance)
+            asset = assets_by_id.get(int(balance.asset_id), {})
+
+            print(
+                "Symbol:", asset.get("asset", "Unknown"),
+                "| ID:", balance.asset_id,
+                "| Scale:", asset.get("quantityScale", "Unknown"),
+                "| Trading Raw:", balance.trading,
+                "| Available Raw:", balance.available,
+                "| Reserved Raw:", balance.reserved,
+            )
 
         print("\n========== TEST COMPLETE ==========")
         print("Market discovery successful.")
@@ -70,6 +92,5 @@ if __name__ == "__main__":
     try:
         asyncio.run(main())
     except Exception as error:
-        print("TEST FAILED:", type(error).__name__)
-        print("Check API credentials, permissions and SDK.")
+        print("TEST FAILED:", type(error).__name__, str(error))
         raise
