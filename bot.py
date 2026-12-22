@@ -19,12 +19,14 @@ async def main():
 
     async with client:
         await client.wait_for_catalogs()
-        spot_config = await client.market_data.get_spot_config()
-print("ALL SPOT MARKET CONFIG:")
-print(spot_config.raw)
 
         print("SDK initialized.")
         print("Checking account authentication...")
+
+        spot_config = await client.market_data.get_spot_config()
+
+        print("ALL SPOT MARKET CONFIG:")
+        print(spot_config.raw)
 
         result = await client.balances.list()
 
