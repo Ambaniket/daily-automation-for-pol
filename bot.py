@@ -25,8 +25,23 @@ async def main():
 
         spot_config = await client.market_data.get_spot_config()
 
-        print("ALL SPOT MARKET CONFIG:")
-        print(spot_config.raw)
+        config = spot_config.raw
+        pairs = config.get("pairs", [])
+
+        print("\n========== MARKET DISCOVERY ==========")
+        print("TOTAL MARKETS:", len(pairs))
+
+        for pair in pairs:
+            print(
+                pair.get("symbol", pair.get("pair", "Unknown")),
+                "| Status:", pair.get("status"),
+                "| Min Qty:", pair.get("minQtyBase"),
+                "| Min Notional:", pair.get("minNotionalQuote"),
+                "| Step:", pair.get("stepSize"),
+                "| Tick:", pair.get("tickSize"),
+            )
+
+        print("\n========== BALANCE CHECK ==========")
 
         result = await client.balances.list()
 
