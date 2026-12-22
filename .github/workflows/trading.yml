@@ -33,4 +33,5 @@ jobs:
         env:
           POLYESTER_API_KEY_ID: ${{ secrets.POLYESTER_API_KEY_ID }}
           POLYESTER_API_PRIVATE_KEY: ${{ secrets.POLYESTER_API_PRIVATE_KEY }}
+          POLYESTER_ACCOUNT_ID: ${{ secrets.POLYESTER_ACCOUNT_ID }}
         run: python bot.py
