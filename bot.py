@@ -35,7 +35,7 @@ async def main():
 
         print("AVAILABLE ORDER METHODS:", order_methods)
 
-        # EXACT METHOD SIGNATURES
+        # METHOD SIGNATURES
         print("\n========== ORDER METHOD SIGNATURES ==========")
 
         for name in (
@@ -87,6 +87,19 @@ async def main():
                     getattr(obj, "model_fields", "Not available")
                 )
 
+                print(
+                    "CLASS MODULE:",
+                    getattr(obj, "__module__", "Unknown")
+                )
+
+                try:
+                    print(
+                        "SOURCE FILE:",
+                        inspect.getsourcefile(obj)
+                    )
+                except Exception as error:
+                    print("SOURCE ERROR:", error)
+
                 found = True
 
         if not found:
@@ -101,6 +114,7 @@ async def main():
         config = spot_config.raw
 
         pairs = config.get("pairs", [])
+
         enabled_pairs = [
             pair for pair in pairs
             if pair.get("status") == "PAIR_STATUS_ENABLED"
@@ -139,6 +153,7 @@ async def main():
 
         for asset in assets:
             ledger_id = asset.get("ledgerId")
+
             if ledger_id is not None:
                 assets_by_id[int(ledger_id)] = asset
 
