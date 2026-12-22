@@ -38,13 +38,7 @@ async def main():
         # METHOD SIGNATURES
         print("\n========== ORDER METHOD SIGNATURES ==========")
 
-        for name in (
-            "create",
-            "preview",
-            "list_open",
-            "get",
-            "cancel",
-        ):
+        for name in ("create", "preview", "list_open", "get", "cancel"):
             method = getattr(client.orders, name, None)
 
             if callable(method):
@@ -59,10 +53,7 @@ async def main():
         print("\n========== CREATE ORDER REQUEST ==========")
 
         create_method = client.orders.create
-
-        method_globals = getattr(
-            create_method, "__globals__", {}
-        )
+        method_globals = getattr(create_method, "__globals__", {})
 
         if not method_globals:
             method_globals = getattr(
@@ -82,21 +73,11 @@ async def main():
                 except Exception as error:
                     print("Signature unavailable:", error)
 
-                print(
-                    "FIELDS:",
-                    getattr(obj, "model_fields", "Not available")
-                )
-
-                print(
-                    "CLASS MODULE:",
-                    getattr(obj, "__module__", "Unknown")
-                )
+                print("FIELDS:", getattr(obj, "model_fields", "Not available"))
+                print("CLASS MODULE:", getattr(obj, "__module__", "Unknown"))
 
                 try:
-                    print(
-                        "SOURCE FILE:",
-                        inspect.getsourcefile(obj)
-                    )
+                    print("SOURCE FILE:", inspect.getsourcefile(obj))
                 except Exception as error:
                     print("SOURCE ERROR:", error)
 
@@ -104,10 +85,6 @@ async def main():
 
         if not found:
             print("Request class not found in method globals.")
-            print(
-                "CREATE MODULE:",
-                getattr(create_method, "__module__", "Unknown")
-            )
 
         # MARKET DISCOVERY
         spot_config = await client.market_data.get_spot_config()
@@ -169,10 +146,43 @@ async def main():
                 "| Reserved Raw:", balance.reserved,
             )
 
+        # BUY PREVIEW
+        print("\n========== BUY ORDER PREVIEW ==========")
+
+        try:
+            buy_preview = await client.orders.preview(
+                symbol="USDC-USDT",
+                side="buy",
+                order_type="market",
+                max_quote_debit="5",
+            )
+
+            print("BUY PREVIEW RESULT:", repr(buy_preview))
+
+        except Exception as error:
+            print("BUY PREVIEW ERROR:", type(error).__name__, str(error))
+
+        # SELL PREVIEW
+        print("\n========== SELL ORDER PREVIEW ==========")
+
+        try:
+            sell_preview = await client.orders.preview(
+                symbol="USDC-USDT",
+                side="sell",
+                order_type="market",
+                quote_proceeds="5",
+            )
+
+            print("SELL PREVIEW RESULT:", repr(sell_preview))
+
+        except Exception as error:
+            print("SELL PREVIEW ERROR:", type(error).__name__, str(error))
+
         print("\n========== TEST COMPLETE ==========")
         print("Market discovery successful.")
         print("Balance reading successful.")
-        print("No orders placed.")
+        print("Preview test completed.")
+        print("No orders submitted.")
 
 
 if __name__ == "__main__":
