@@ -1,3 +1,4 @@
+
 import os
 import asyncio
 
@@ -24,14 +25,18 @@ async def main():
         print("Checking account authentication...")
 
         spot_config = await client.market_data.get_spot_config()
-
         config = spot_config.raw
         pairs = config.get("pairs", [])
 
         print("\n========== MARKET DISCOVERY ==========")
         print("TOTAL MARKETS:", len(pairs))
 
+        enabled_pairs = []
+
         for pair in pairs:
+            if pair.get("status") == "PAIR_STATUS_ENABLED":
+                enabled_pairs.append(pair)
+
             print(
                 pair.get("symbol", pair.get("pair", "Unknown")),
                 "| Status:", pair.get("status"),
@@ -41,13 +46,23 @@ async def main():
                 "| Tick:", pair.get("tickSize"),
             )
 
+        print("\nENABLED MARKETS:", len(enabled_pairs))
+
         print("\n========== BALANCE CHECK ==========")
 
         result = await client.balances.list()
 
         print("AUTHENTICATION SUCCESSFUL")
         print("Balance records:", len(result.balances))
-        print("Balance read completed.")
+
+        print("\n========== ASSET BALANCES ==========")
+
+        for balance in result.balances:
+            print(balance)
+
+        print("\n========== TEST COMPLETE ==========")
+        print("Market discovery successful.")
+        print("Balance reading successful.")
         print("No orders placed.")
 
 
