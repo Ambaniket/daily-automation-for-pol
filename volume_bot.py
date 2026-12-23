@@ -6,7 +6,7 @@ from polyester.models import OrderId
 
 USE = Decimal("0.99")       # USDT balance ka 99%
 MIN_LEG = Decimal("10")     # isse kam par bot ruk jayega
-TARGET = Decimal("10000")   # sab markets ka total
+TARGET = Decimal("50000")   # sab markets ka total
 DURATION = 300
 
 
